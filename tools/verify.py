@@ -26,6 +26,7 @@ LABEL_TO_NUM = {
     "0.14.0": "06",
     "0.16.0": "09",
     "0.17.0": "05",
+    "0.18.0": "07",
 }
 
 
@@ -83,7 +84,7 @@ def hard_rule_violations(md_path, html_path, version):
         violations.append("found `Io.IoUring` (should be `Io.Uring`)")
     # ThreadSafeAllocator and SbrkAllocator existed in pre-0.16 releases but
     # were removed/deprecated from 0.16 onward, so only flag them there.
-    if version.startswith("0.16") or version.startswith("0.17"):
+    if version.startswith("0.16") or version.startswith("0.17") or version.startswith("0.18"):
         for bad in ("ThreadSafeAllocator", "SbrkAllocator"):
             if bad in blob:
                 violations.append(f"found forbidden module `{bad}`")

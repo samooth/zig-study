@@ -21,6 +21,7 @@ zig-study/
 ├── zig-0.14.0-resource-map/       # Full reference for Zig 0.14.0
 ├── zig-0.16.0-resource-map/       # Full reference for Zig 0.16.0
 ├── zig-0.17.0-resource-map/       # Full reference for Zig 0.17.0
+├── zig-0.18.0-resource-map/       # Full reference for Zig 0.18.0 (master/dev)
 ├── tools/                         # gen.py, verify.py, check-skill-examples.py
 ├── Makefile
 └── README.md
@@ -34,6 +35,10 @@ Deep-dive documentation for Zig 0.16.0 — release facts, std.Io architecture, l
 
 Changes from 0.16.0 to 0.17.0 — breaking changes, stdlib diffs, migration guide, and API diff showing added/removed function signatures between versions.
 
+### zig-0.18.0-resource-map
+
+Generated reference for Zig 0.18.0 (master/dev line) — stdlib function signatures extracted from the installed master build.
+
 ### Versioned resource maps (zig-0.10.1 … zig-0.14.0)
 
 Full reference for each older stable release, generated directly from the installed stdlib source:
@@ -45,6 +50,7 @@ Full reference for each older stable release, generated directly from the instal
 | 0.12.0 | `zig-0.12.0-resource-map/` | 6,160 `pub fn` signatures |
 | 0.13.0 | `zig-0.13.0-resource-map/` | 6,180 `pub fn` signatures |
 | 0.14.0 | `zig-0.14.0-resource-map/` | 7,176 `pub fn` signatures |
+| 0.18.0 | `zig-0.18.0-resource-map/` | 8,382 `pub fn` signatures (master/dev) |
 
 Each contains an `NN-function-signatures.md` table and an interactive `functions.html` viewer, both regenerated from the matching `<zig>/lib/std`.
 
@@ -104,6 +110,7 @@ cp -r skills/zig-0.14 ~/.config/opencode/skills/zig-0.14
 | 0.14.0 | Stable release | `skills/zig-0.14/` |
 | 0.16.0 | Stable release | `skills/zig/` + `zig-0.16.0-resource-map/` |
 | 0.17.0 | Dev release | `skills/zig/` + `zig-0.17.0-resource-map/` |
+| 0.18.0 | Master/dev | `zig-0.18.0-resource-map/` |
 | multi-OS | Cross-platform (0.16/0.17) | `skills/zig-multios/` |
 
 ## Stats
