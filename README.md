@@ -115,10 +115,9 @@ cp -r skills/zig-0.14 ~/.config/opencode/skills/zig-0.14
 
 ## Stats
 
-- 31 markdown files
-- ~24,000 lines of documentation
-- ~17,000 extracted function signatures (across both versions)
-- Function signatures generated from actual installed stdlib source
+- Dozens of markdown reference files across 7 Zig versions
+- Function signatures generated from actual installed stdlib source (`tools/gen.py`)
+- Skills and resource maps verified against real Zig compilers (`tools/verify.py`)
 
 ## Regenerating the signature tables & HTML
 
@@ -132,11 +131,19 @@ Each resource map is pinned to the exact Zig build it was generated against
 target `0.17.0-dev.1662+cc6f42302` (the dev snapshot installed via zvm).
 
 ```bash
-# regenerate both versions (requires the matching zvm installs)
+# regenerate 0.16.0 and 0.17.0 (requires the matching zvm installs)
 make gen
 
 # regenerate + verify every listed function exists in the installed stdlib
 make check
+
+# regenerate/verify all versioned installs (0.10.1–0.17.0)
+make gen-all
+make verify-all
+
+# regenerate/verify master (0.18.0 dev line)
+make gen-master Z18=<zvm-root>/master/zig
+make verify-master Z18=<zvm-root>/master/zig
 ```
 
 `tools/gen.py` extracts every `pub fn` from `<zig>/lib/std` and writes the

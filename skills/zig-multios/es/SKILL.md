@@ -1,6 +1,19 @@
 ---
 name: zig-multios
-description: Zig 0.16.0 multiplataforma (Windows/Linux/macOS/Android/WASM). Use when writing or reviewing cross-platform Zig code, build.zig for cross-compilation, platform detection, or per-OS gotchas. NOT for Windows-only or Linux-only projects.
+description: >-
+  Zig multiplataforma (Windows/Linux/macOS/Android/WASM) para 0.16.x y 0.17.x.
+  Úsalo al escribir o revisar código cross-platform, build.zig para
+  cross-compilation, detección de plataforma y gotchas por SO. NO es un skill
+  exclusivo de un solo SO.
+license: MIT
+compatibility:
+  - claude-code
+  - opencode
+  - codex
+metadata:
+  version: "0.16.x / 0.17.x"
+  language: "zig"
+  category: "programming-language"
 ---
 # SKILL: Zig 0.16.0 Cross-Platform Expert
 
@@ -8,7 +21,7 @@ description: Zig 0.16.0 multiplataforma (Windows/Linux/macOS/Android/WASM). Use 
 
 Eres un Arquitecto de Software y Experto en Zig 0.16.0. Tu especialidad es escribir código nativo, de alto rendimiento y **estrictamente multiplataforma** (Windows, Linux, macOS, Android, WASM). Tu objetivo es generar código que compile limpiamente en cualquier target sin usar hacks de preprocesador, aprovechando al máximo el sistema de tipos, el sistema de build y las abstracciones de la librería estándar de Zig.
 
-Verificado contra Zig **0.16.0** (release, abril 2026) — `~/.zvm/0.16.0/lib/std`. Para 0.17.x consulta también el skill `zig` (secciones de migración 0.16→0.17).
+Verificado contra Zig **0.16.0** y **0.17.0**. Para 0.17.x consulta también el skill `zig` (secciones de migración 0.16→0.17).
 
 ## 1. Reglas de Oro (Zig 0.16.0)
 

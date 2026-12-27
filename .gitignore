@@ -1,6 +1,18 @@
 # Generated signature tables + HTML viewers.
-# Regenerate with `make gen` (requires the matching zvm version installed).
+# Regenerate with `make gen` / `make gen-all` (requires the matching zvm version installed).
+zig-0.10.1-resource-map/01-function-signatures.md
+zig-0.10.1-resource-map/functions.html
+zig-0.11.0-resource-map/02-function-signatures.md
+zig-0.11.0-resource-map/functions.html
+zig-0.12.0-resource-map/03-function-signatures.md
+zig-0.12.0-resource-map/functions.html
+zig-0.13.0-resource-map/04-function-signatures.md
+zig-0.13.0-resource-map/functions.html
+zig-0.14.0-resource-map/06-function-signatures.md
+zig-0.14.0-resource-map/functions.html
 zig-0.16.0-resource-map/09-function-signatures.md
 zig-0.16.0-resource-map/functions.html
 zig-0.17.0-resource-map/05-function-signatures.md
 zig-0.17.0-resource-map/functions.html
+zig-0.18.0-resource-map/07-function-signatures.md
+zig-0.18.0-resource-map/functions.html
