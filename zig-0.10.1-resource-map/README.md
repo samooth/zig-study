@@ -1,10 +1,14 @@
 # Zig 0.10.1 Resource Map
 
-Generated reference for Zig 0.10.1 standard library.
+Reference for Zig 0.10.1: release notes summary, build system, stdlib cheat
+sheet, and generated function signatures.
 
 ## Contents
 
-- `01-function-signatures.md` — extracted `pub fn` signatures from `<zig>/lib/std`
+- [`release-overview.md`](release-overview.md) — release facts, highlights, links
+- [`build-system.md`](build-system.md) — canonical `build.zig` and package setup
+- [`stdlib-cheat-sheet.md`](stdlib-cheat-sheet.md) — entry point, allocators, containers, I/O
+- `01-function-signatures.md` — extracted `pub fn` signatures from `<zig>/lib/std` (generated)
 - `functions.html` — interactive HTML viewer (generated)
 
 ## Regeneration

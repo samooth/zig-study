@@ -23,9 +23,8 @@ std.Io
 │   └── Synchronization (futex, event, condition, semaphore)
 │
 ├── Backends
-│   ├── Uring (Linux x86_64/aarch64)
-│   ├── Kqueue (BSD/macOS x86_64/aarch64)
-│   └── Threaded (thread-pool fallback, ~19K lines)
+│   ├── Threaded (thread-pool implementation, ~19K lines)
+│   └── Evented (experimental: Uring on Linux, Kqueue on BSD/macOS)
 │
 └── Sub-types
     ├── Reader / Writer
@@ -115,7 +114,7 @@ const result = try sel.await();
 | `file.reader()` | `file.reader(io, &.{})` |
 | `file.writer()` | `file.writer(io, &.{})` |
 | `std.fsDir.readFileAlloc(...)` | `Io.Dir.cwd().readFileAlloc(io, path, alloc, Io.Limit.limited(n))` |
-| `std.fs.path` | `std.Io.Dir.path` |
+| `std.fs.path` | `std.Io.Dir.path` (alias of `std.fs.path`) |
 
 ### Networking
 
@@ -132,7 +131,7 @@ const result = try sel.await();
 | `std.time.Instant` | `std.Io.Timestamp` |
 | `std.time.Timer` | `std.Io.Timestamp` |
 | `std.time.timestamp()` | `Io.Timestamp.now(io, .real)` |
-| `std.time.sleep(ns)` | `io.sleep(timeout, .real)` |
+| `std.time.sleep(ns)` | `io.sleep(.{ .nanoseconds = ns }, .awake)` or `std.Io.sleep(io, duration, clock)` |
 
 ### Randomness
 

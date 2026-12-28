@@ -5,7 +5,7 @@
 | Field | Value |
 |-------|-------|
 | Version | 0.16.0 |
-| Release Date | April 14, 2026 |
+| Release Date | April 13, 2026 |
 | Development Cycle | 8 months |
 | Contributors | 244 |
 | Commits | 1183 |
@@ -26,7 +26,7 @@ The largest architectural change in Zig's history. Every I/O-capable function no
 - Async/concurrent execution
 - Synchronization primitives
 
-The `Io` struct is a vtable: `{ userdata: ?*anyopaque, vtable: *const VTable }`. Backends include `Uring` (Linux), `Kqueue` (BSD/macOS), and `Threaded` (thread-pool fallback).
+The `Io` struct is a vtable: `{ userdata: ?*anyopaque, vtable: *const VTable }`. Backends include `Threaded` (thread pool) and `Evented` (experimental; `Uring` on Linux, `Kqueue` on BSD/macOS).
 
 ### 2. Juicy Main (`std.process.Init`)
 
@@ -81,8 +81,8 @@ Faster debug builds (~15% improvement) without LLVM dependency. Smaller binary o
 - `std.process.Init` — Juicy Main
 - `std.heap.DebugAllocator` — renamed from `GeneralPurposeAllocator`
 - `std.compress.zstd` — Zstandard support added
-- `std.crypto.aes_siv`, `aes_gcm_siv` — nonce-reuse-resistant AEADs
-- `std.crypto.ascon` — NIST lightweight crypto (SP 800-232)
+- `std.crypto.aead.aes_siv`, `std.crypto.aead.aes_gcm_siv` — nonce-reuse-resistant AEADs
+- `std.crypto.aead.ascon` — NIST lightweight crypto (SP 800-232)
 - `std.Io.Dir.walkSelectively` — selective directory tree walking
 - `std.process.lockMemory` / `lockMemoryAll` — replaces `mlock`/`mlockall`
 

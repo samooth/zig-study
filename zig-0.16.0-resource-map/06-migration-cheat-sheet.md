@@ -50,7 +50,7 @@ pub fn main(init: std.process.Init) !void {
 | `std.fs.openFile(path, flags)` | `Io.Dir.openFile(io, path, flags)` |
 | `file.reader()` | `file.reader(io, &.{})` |
 | `file.writer()` | `file.writer(io, &.{})` |
-| `std.fs.path` | `std.Io.Dir.path` (or keep using `std.fs.path` — deprecated alias) |
+| `std.fs.path` | `std.Io.Dir.path` (alias of `std.fs.path`; `std.fs.path` still works) |
 | `std.fs.max_path_bytes` | `std.Io.Dir.max_path_bytes` |
 | `fs.Dir.readFileAlloc(alloc, path, max)` | `Io.Dir.cwd().readFileAlloc(io, path, alloc, Io.Limit.limited(max))` |
 | `file.readToEndAlloc(alloc, max)` | `file_reader.interface.allocRemaining(alloc, Io.Limit.limited(max))` |
@@ -99,11 +99,20 @@ pub fn main(init: std.process.Init) !void {
 
 ## Containers
 
+0.16 moves several containers to the unmanaged style (allocator passed to
+methods):
+
 | Old | New |
 |-----|-----|
-| `ArrayList(T){}` | `ArrayList(T).empty` |
-| `HashMap(K,V,.{})` | `HashMapUnmanaged(K,V).empty` |
-| `ArrayListUnmanaged(T){}` | `ArrayListUnmanaged(T).empty` |
+| `ArrayList(T).init(alloc)` | `var list: std.ArrayList(T) = .empty;` (pass `alloc` to methods) |
+| `std.ArrayHashMap(K,V,Context,true)` | removed — use `std.ArrayHashMapUnmanaged` / `array_hash_map.Custom` |
+| `std.AutoArrayHashMap(K,V)` | removed — use `std.AutoArrayHashMapUnmanaged` / `array_hash_map.Auto` |
+| `std.StringArrayHashMap(V)` | removed — use `std.StringArrayHashMapUnmanaged` / `array_hash_map.String` |
+| `PriorityQueue.init(alloc)` | `.empty` (allocator passed to methods; methods renamed `add`→`push`, `remove`→`pop`, etc.) |
+| `PriorityDequeue.init(alloc)` | `.empty` (same renames) |
+
+`std.HashMap`, `std.AutoHashMap`, `std.StringHashMap` remain managed wrappers
+around the `...Unmanaged` variants in 0.16.
 
 ## C Interop
 
@@ -125,9 +134,9 @@ pub fn main(init: std.process.Init) !void {
 | Old | New |
 |-----|-----|
 | `.name = "x"` in build.zig.zon | `.name = .x` (enum literal) |
-| `.fingerprint` field | Required in build.zig.zig.zon |
+| `.fingerprint` field | Required in `build.zig.zon` (already in 0.14+) |
 | `root_source_file = b.path(...)` | `root_module = b.createModule(.{ .root_source_file = ... })` |
-| `b.makeTempPath()` | `b.addTempFiles(...)` |
+| `b.makeTempPath()` | `b.addTempFiles()` (no arguments) |
 
 ## Quick Grep Safety Net
 

@@ -4,7 +4,8 @@ Generated reference for Zig 0.18.0 (master/dev) standard library.
 
 ## Contents
 
-- `07-function-signatures.md` — extracted `pub fn` signatures from `<zig>/lib/std`
+- [`master-overview.md`](master-overview.md) — what the 0.18.0 master line means
+- `07-function-signatures.md` — extracted `pub fn` signatures from `<zig>/lib/std` (generated)
 - `functions.html` — interactive HTML viewer (generated)
 
 ## Regeneration

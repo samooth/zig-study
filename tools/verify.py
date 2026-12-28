@@ -39,7 +39,7 @@ def version_of(zig):
 
 def short_label(version):
     # Strip dev/build suffixes for directory naming (e.g.
-    # "0.17.0-dev.1662+cc6f42302" -> "0.17.0", "0.10.1" -> "0.10.1")
+    # "1.2.3-dev.123+deadbeef" -> "1.2.3", "0.10.1" -> "0.10.1")
     return version.split("-")[0].split("+")[0]
 
 

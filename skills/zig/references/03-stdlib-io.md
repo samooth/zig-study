@@ -1,6 +1,8 @@
 # std.Io Reference
 
-The central I/O abstraction in Zig 0.16+/0.17+. All I/O goes through `std.Io`.
+`std.Io` is the central I/O abstraction in Zig 0.16.0 and 0.17.0. Operations
+receive an `io: std.Io` value; `Reader`/`Writer` methods generally do **not**
+take `io` because the interface already carries the context it needs.
 
 ## Architecture
 
@@ -8,6 +10,7 @@ The central I/O abstraction in Zig 0.16+/0.17+. All I/O goes through `std.Io`.
 pub const Io = struct {
     userdata: ?*anyopaque,
     vtable: *const VTable,
+    // ...
 };
 ```
 
@@ -17,209 +20,320 @@ All operations dispatch through `io.vtable.xxx(io.userdata, ...)`.
 
 | Type | Purpose |
 |------|---------|
-| `Io` | Central I/O interface |
+| `Io` | Central I/O interface value |
 | `Io.File` | File handle |
 | `Io.Dir` | Directory handle |
-| `Io.Reader` | Generic byte reader |
-| `Io.Writer` | Generic byte writer |
+| `Io.Reader` / `Io.Writer` | Generic byte reader/writer interfaces |
 | `Io.Terminal` | Terminal/ANSI handling |
-| `Io.net` | TCP/UDP/Unix networking |
-| `Io.Timestamp` | Point in time (was `std.time.Instant`) |
-| `Io.Duration` | Time duration |
-| `Io.Timeout` | Union of none/duration/deadline |
-| `Io.Clock` | Clock type (real/awake/boot/cpu) |
-| `Io.Future(R)` | Async operation handle |
-| `Io.Batch` | Batched I/O operations |
-| `Io.Group` | Task group with shared lifetime |
-| `Io.Select(U)` | Select on multiple futures |
-| `Io.Mutex` | Mutex |
-| `Io.Condition` | Condition variable |
-| `Io.RwLock` | Reader-writer lock |
-| `Io.Semaphore` | Semaphore |
+| `Io.net` | Networking (`IpAddress`, `HostName`, `Stream`, `Server`) |
+| `Io.Timestamp` | Point in time (replaces `std.time.Instant`) |
+| `Io.Duration` | Signed duration in nanoseconds |
+| `Io.Timeout` | Union: `.none`, `.duration`, `.deadline` |
+| `Io.Clock` | Clock selector (`real`, `awake`, `boot`, ...) |
+| `Io.Limit` | Size limit enum (`.nothing`, `.unlimited`, `.limited(n)`) |
+| `Io.Future(T)` | Typed async task handle |
+| `Io.Group` | Task group awaited/cancelled as a whole |
+| `Io.Select(U)` | Select over tagged-union results |
+| `Io.Mutex`, `Io.Condition`, `Io.RwLock`, `Io.Semaphore` | Synchronization |
 
 ## File Operations
 
+`Io.File` exposes streaming and positional methods directly; it does **not**
+have `read(io, buf)`, `writeAll(io, bytes)`, `seekTo`, or `memoryMap`.
+
 ```zig
-// Open
-const file = try std.Io.Dir.cwd().openFile(io, "path", .{});
-defer file.close(io);
+fn fileOps(io: std.Io, gpa: std.mem.Allocator) !void {
+    const dir = std.Io.Dir.cwd();
 
-// Create
-const file = try std.Io.Dir.cwd().createFile(io, "path", .{});
-defer file.close(io);
+    // Open (defaults to read-only)
+    const file = try dir.openFile(io, "data.txt", .{});
+    defer file.close(io);
 
-// Read into buffer
-var buf: [1024]u8 = undefined;
-const n = try file.read(io, &buf);
+    // Create/truncate
+    const out = try dir.createFile(io, "out.txt", .{});
+    defer out.close(io);
 
-// Write
-try file.writeAll(io, "hello world");
+    // Streaming write and positional read
+    try out.writeStreamingAll(io, "hello");
+    var buf: [16]u8 = undefined;
+    const n = try file.readPositionalAll(io, &buf, 0);
+    _ = n;
 
-// Seek
-try file.seekTo(io, 0);
-try file.seekBy(io, -5);
+    // Read-only streaming helper: buffered slices
+    var sbuf: [16]u8 = undefined;
+    _ = try file.readStreaming(io, &.{&sbuf});
 
-// Stat
-const stat = try file.stat(io);
+    // Metadata and length
+    const stat = try file.stat(io);
+    _ = stat;
+    try out.setLength(io, 0);
+    try out.sync(io);
 
-// Lock
-try file.lock(io, .shared);
-defer file.unlock(io);
+    // Advisory lock
+    try file.lock(io, .shared);
+    defer file.unlock(io);
 
-// Memory map
-const mm = try file.memoryMap(io, .{});
-defer mm.destroy(io);
+    // Memory map (must be destroyed explicitly; destroy takes *MemoryMap)
+    var mm = try file.createMemoryMap(io, .{ .len = 4096 });
+    defer mm.destroy(io);
+    _ = mm.memory;
+
+    // Preferred whole-file helper; limit is Io.Limit
+    const data = try dir.readFileAlloc(io, "data.txt", gpa, .limited(1 << 20));
+    defer gpa.free(data);
+}
 ```
+
+`file.reader(io, &buf)` / `file.writer(io, &buf)` require a **non-empty** buffer.
+The returned `File.Reader` / `File.Writer` expose `.interface` of type
+`Io.Reader` / `Io.Writer`; use `writer.interface.flush()` and `writer.end()` as
+needed.
 
 ## Reader / Writer
 
+Methods take `*Reader` / `*Writer` and **no `io`**. `Io.Reader` is a
+non-owning consuming reader; `Io.Writer` buffers output until flushed.
+
 ```zig
-// Reader from fixed buffer
-var reader: std.Io.Reader = .fixed("hello world");
-const byte = try reader.takeByte(io);
+fn interfaces(gpa: std.mem.Allocator) !void {
+    // Fixed-input reader
+    var reader: std.Io.Reader = .fixed("hello world");
+    _ = try reader.takeByte(); // 'h'
+    var small: [4]u8 = undefined;
+    try reader.readSliceAll(&small);
 
-// Reader from file
-var file_reader = file.reader(io, &.{});
-const contents = try file_reader.interface.allocRemaining(allocator, .limited(1024));
+    // Fixed-output writer
+    var out_buf: [64]u8 = undefined;
+    var writer: std.Io.Writer = .fixed(&out_buf);
+    try writer.writeAll("value=");
+    try writer.print("{d}", .{42});
+    try writer.writeByte('\n');
+    try writer.flush();
+    const written: []u8 = writer.buffered(); // "value=42\n"
+    _ = written;
 
-// Writer to fixed buffer
-var writer: std.Io.Writer = .fixed(buffer);
-try writer.writeAll(io, "hello");
-try writer.print(io, "value: {}", .{42});
+    // Heap-allocating read with an explicit limit
+    var reader2: std.Io.Reader = .fixed("abcdef");
+    const owned = try reader2.allocRemaining(gpa, .limited(1024));
+    defer gpa.free(owned);
 
-// Writer to file
-var file_writer = file.writer(io, &.{});
-try file_writer.interface.writeAll(io, "data");
+    // Whole buffer
+    var all_buf: [8]u8 = undefined;
+    try reader2.readSliceAll(&all_buf);
+}
 ```
+
+Reader methods include `limited(limit, buffer)`, `fixed`, `takeByte`, `take`,
+`discardAll`, `readSliceAll`, `readAlloc`, `allocRemaining(gpa, limit)`,
+`takeLeb128(T)`, `takeEnum(Enum, endian)`, and delimiter routines. Writer
+methods include `fixed`, `writeAll`, `write`, `print`, `writeByte`,
+`writeUleb128`, `writeSleb128`, `flush`, and `buffered`.
 
 ## Directory Operations
 
 ```zig
-const dir = std.Io.Dir.cwd();
+fn dirOps(io: std.Io, gpa: std.mem.Allocator) !void {
+    const dir = std.Io.Dir.cwd();
 
-// Open subdirectory
-const sub = try dir.openDir(io, "subdir", .{});
-defer sub.close(io);
+    const sub = try dir.openDir(io, "subdir", .{});
+    defer sub.close(io);
 
-// Create directory
-try dir.createDir(io, "new_dir", .{});
+    try dir.createDir(io, "new_dir", .default_dir);
+    try dir.deleteFile(io, "file.txt");
+    try dir.deleteDir(io, "empty_dir");
 
-// Delete
-try dir.deleteFile(io, "file.txt");
-try dir.deleteDir(io, "empty_dir");
+    const stat = try dir.statFile(io, "file.txt", .{});
+    _ = stat;
 
-// Walk
-var walker = try dir.walk(allocator);
-defer walker.deinit();
-while (try walker.next(io)) |entry| {
-    // entry.path, entry.kind, entry.dir
+    // Rename: method receiver is the source dir; io is last
+    try dir.rename("old.txt", dir, "new.txt", io);
+
+    try dir.symLink(io, "target", "link", .{});
+    var link_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const len = try dir.readLink(io, "link", &link_buf);
+    _ = len;
+
+    // iterate() takes no io; Iterator.next(io) does
+    var iter = dir.iterate();
+    while (try iter.next(io)) |entry| {
+        _ = entry.name;
+        _ = entry.kind;
+    }
+
+    // walk(dir, allocator) has no io; Walker.next(io) does
+    var walker = try dir.walk(gpa);
+    defer walker.deinit();
+    while (try walker.next(io)) |entry| {
+        _ = entry.path;
+        _ = entry.kind;
+    }
 }
-
-// Read directory entries
-var iter = try dir.iterate(io);
-while (try iter.next()) |entry| {
-    // entry.name, entry.kind
-}
-
-// Stat
-const stat = try dir.statFile(io, "file.txt");
-
-// Rename
-try dir.rename(io, "old.txt", "new.txt");
-
-// Symlink
-try dir.symLink(io, "target", "link", .{});
-
-// Read link
-var buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
-const len = try dir.readLink(io, "link", &buf);
 ```
+
+Other `Dir` helpers include `openFileAbsolute`, `createFileAbsolute`,
+`openDirAbsolute`, `createDirAbsolute`, `deleteFileAbsolute`,
+`deleteDirAbsolute`, `renameAbsolute(old, new, io)`, `readFile(dir, io, path,
+buffer)`, `writeFile(io, options)`, `realPathFileAlloc(io, path, gpa)`, and
+`access(io, path, options)`.
 
 ## Networking
 
+Networking methods live on address values (`IpAddress`, `UnixAddress`) and host
+names, **not** as top-level `Io.net.connect`/`listen`/`bind`/`resolve` helpers.
+
 ```zig
-// TCP connect
-const stream = try std.Io.net.connect(&address, io, .{});
-defer stream.close(io);
+fn netExample(io: std.Io) !void {
+    // Parse a literal IPv4 address, or resolve with IpAddress.resolve(io, text, port)
+    var addr = try std.Io.net.IpAddress.parse("127.0.0.1", 8080);
+    addr.setPort(0); // ephemeral port when listening
 
-// TCP listen
-const server = try std.Io.net.listen(&address, io, .{});
-const conn = try server.accept(io);
+    // TCP listener
+    var server = try addr.listen(io, .{});
+    defer server.deinit(io);
+    // const stream = try server.accept(io);
+    // defer stream.close(io);
 
-// UDP
-const socket = try std.Io.net.bind(&address, io, .{});
+    // TCP client
+    // const stream = try addr.connect(io, .{});
 
-// DNS resolution (takes a port, no allocator)
-const result = try std.Io.net.resolve(io, hostname, 0);
+    // UDP socket
+    // var socket = try addr.bind(io, .{});
+    // socket.close(io);
+
+    // Host-name connection and URI host extraction (0.17 has HostName.fromUri)
+    const host = try std.Io.net.HostName.init("example.com");
+    _ = host;
+}
 ```
+
+- `IpAddress.parse(text, port)` / `IpAddress.resolve(io, text, port)`.
+- `IpAddress.connect(io, options)` returns `Stream`.
+- `IpAddress.listen(io, options)` returns `Server`; `Server.accept(io)`,
+  `Server.deinit(io)`.
+- `IpAddress.bind(io, options)` returns a `Socket`.
+- `Stream.close(io)`, `shutdown(io, how)`, `reader(io, buffer)`,
+  `writer(io, buffer)`.
+- `HostName.connect(io, port, options)` resolves and connects.
+- `std.Io.net.HostName.fromUri(uri, &buffer)` is new in 0.17.0.
 
 ## Time
 
+`std.time` in 0.16/0.17 contains constants and helpers, not `Instant`, `Timer`,
+or `sleep`. Use `Io` time types.
+
 ```zig
-// Get current time
-const now = io.now(.real);
+fn timeOps(io: std.Io) !void {
+    // Timestamp now; Clock variants include .real, .awake, .boot
+    const now = std.Io.Timestamp.now(io, .real);
 
-// Sleep — takes a Timeout (union of .none/.duration/.deadline)
-try io.sleep(.{ .duration = std.Io.Duration.fromSeconds(1) });
-try io.sleep(.{ .duration = std.Io.Duration.fromMilliseconds(500) });
+    // Sleep: Io.sleep(duration, clock) with no io receiver.
+    try io.sleep(std.Io.Duration.fromSeconds(1), .awake);
 
-// Clock resolution
-const res = try io.resolution(.real);
+    // Timeout helper: Timeout.sleep(timeout, io). `.duration` holds an
+    // Io.Clock.Duration ({ raw, clock }), not a bare Io.Duration.
+    try std.Io.Timeout.sleep(.{
+        .duration = .{
+            .raw = std.Io.Duration.fromMilliseconds(500),
+            .clock = .awake,
+        },
+    }, io);
 
-// Duration arithmetic
-const later = std.Io.Timestamp.addDuration(now, duration);
-const diff = std.Io.Timestamp.durationTo(now, later);
+    // Duration arithmetic and conversion
+    const d = std.Io.Duration.fromMilliseconds(1500);
+    const secs: i64 = d.toSeconds();
+    _ = secs;
+    const later = now.addDuration(d);
+    const diff = now.durationTo(later);
+    _ = diff;
+}
 ```
+
+Duration formatting uses the `{f}` format specifier with `Duration`'s
+`format(w: *Writer)` method (not the removed `{D}` specifier).
 
 ## Random
 
-```zig
-// Fill buffer with random bytes
-var buf: [32]u8 = undefined;
-io.random(&buf);
+`std.crypto.random` no longer exists in 0.16/0.17. Use the `Io` value.
 
-// Secure random (CSPRNG)
-var secure_buf: [32]u8 = undefined;
-try io.randomSecure(&secure_buf);
+```zig
+fn randomOps(io: std.Io) !void {
+    var buf: [32]u8 = undefined;
+    io.random(&buf);             // infallible, non-secure or OS provided
+    var secure: [32]u8 = undefined;
+    try io.randomSecure(&secure); // fallible CSPRNG
+}
 ```
 
 ## Async / Concurrency
 
+`std.Thread.Pool` is removed. Use `Io.async` / `Io.concurrent` and `Io.Group`.
+
 ```zig
-// Async operation
-var future = io.async(myFunction, .{arg1, arg2});
-const result = future.await(io);
+fn task(x: u32) u32 {
+    return x + 1;
+}
 
-// Cancel
-if (future.cancel(io)) |resource| resource.deinit() else |_| {};
+fn asyncOps(io: std.Io) !void {
+    // Future
+    var future = io.async(task, .{41});
+    const result: u32 = future.await(io); // 42
+    _ = result;
 
-// Group (shared lifetime)
-var group = io.group();
-defer group.deinit(io);
-try group.spawn(io, taskA, .{});
-try group.spawn(io, taskB, .{});
-try group.wait(io);
+    // Cancel returns the Result itself (not an optional).
+    var future2 = io.async(task, .{1});
+    const canceled_result: u32 = future2.cancel(io);
+    _ = canceled_result;
 
-// Select
-const idx = try io.select(&.{ future_a, future_b });
+    // Group: init is a constant, there is no io.group() factory/deinit
+    var group: std.Io.Group = .init;
+    group.async(io, voidTask, .{});
+    try group.await(io);
+}
+
+fn voidTask() void {}
+
+fn selectOps(io: std.Io) !void {
+    const U = union(enum) { a: u32, b: u32 };
+    var buffer: [4]U = undefined;
+    var select = std.Io.Select(U).init(io, &buffer);
+    select.async(.a, task, .{1});
+    select.async(.b, task, .{2});
+    const got = try select.await();
+    _ = got;
+    select.cancel();
+}
 ```
+
+- `io.async(fn, args)` returns `Future(R)`; `future.await(io) -> R`;
+  `future.cancel(io) -> R` (request cancellation and wait).
+- `io.concurrent(fn, args)` returns `ConcurrentError!Future(R)`.
+- `Group.async(g, io, fn, args) void`; `Group.concurrent(...)` requires
+  concurrency; `Group.await(g, io) Cancelable!void`; `Group.cancel(g, io) void`.
+- `Select(U).init(io, buffer)`; `select.async(field, fn, args)`;
+  `select.await() Cancelable!U`; `select.cancel()`.
 
 ## Backends
 
 | Backend | Platform | Notes |
 |---------|----------|-------|
-| `Io.Uring` | Linux x86_64/aarch64 | io_uring-based |
-| `Io.Kqueue` | BSD x86_64/aarch64 | kqueue-based |
-| `Io.Dispatch` | macOS/iOS (0.17) | Grand Central Dispatch |
-| `Io.Threaded` | All platforms | Thread-pool fallback |
+| `std.Io.Uring` | Linux | io_uring |
+| `std.Io.Kqueue` | BSD/macOS | kqueue |
+| `std.Io.Dispatch` | macOS/iOS | Grand Central Dispatch |
+| `std.Io.Threaded` | All platforms | Thread-based fallback |
+
+These modules exist in both 0.16.0 and 0.17.0. The higher-level `init` wiring
+for `std.process.Init` selects an appropriate backend.
 
 ## Testing
 
 ```zig
 test "io operations" {
     const io = std.testing.io;
-    // Use io for all I/O in tests
+    const allocator = std.testing.allocator;
+    _ = io;
+    _ = allocator;
+
     var reader: std.Io.Reader = .fixed("test data");
-    _ = reader;
+    _ = try reader.takeByte();
 }
 ```

@@ -123,40 +123,38 @@ pub fn leer(path: []const u8, allocator: std.mem.Allocator) ![]u8 {
 
 ## build.zig y build.zig.zon (0.10.1)
 
-**build.zig.zon:**
+En 0.10.1 **no existe gestor de paquetes ni `build.zig.zon`**; las dependencias
+se vendorizan o se añaden como submódulos git.
 
-```zig
-.{
-    .name = "mi_app",
-    .version = "0.1.0",
-    .dependencies = &.{},
-    .ref = .{
-        .target = .native,
-        .optimize = .ReleaseFast,
-    },
-}
-```
-
-**build.zig:**
+**build.zig** (igual que `zig init-exe`):
 
 ```zig
 const std = @import("std");
 
-pub fn build(b: *std.Build) void {
+pub fn build(b: *std.build.Builder) void {
     const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
+    const mode = b.standardReleaseOptions();
 
-    const exe = b.addExecutable(.{
-        .name = "mi_app",
-        .root_source_file = b.path("src/main.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const exe = b.addExecutable("mi_app", "src/main.zig");
+    exe.setTarget(target);
+    exe.setBuildMode(mode);
+    exe.install();
 
-    exe.root_module.link_libc = true;
-    b.installArtifact(exe);
+    const run_cmd = exe.run();
+    run_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |args| run_cmd.addArgs(args);
+    const run_step = b.step("run", "Run the app");
+    run_step.dependOn(&run_cmd.step);
+
+    const exe_tests = b.addTest("src/main.zig");
+    exe_tests.setTarget(target);
+    exe_tests.setBuildMode(mode);
+    const test_step = b.step("test", "Run unit tests");
+    test_step.dependOn(&exe_tests.step);
 }
 ```
+
+Usa `exe.linkLibC()` / `exe.linkSystemLibrary("z")` sobre el artefacto.
 
 Comandos de cross-compilation:
 
@@ -186,12 +184,11 @@ pub fn platformName() []const u8 {
 
 ## Referencias
 
-- `tools/gen.py` — extrae `pub fn` de `<zig>/lib/std` y escribe las tablas de
-  firmas + `functions.html` (regenera con
-  `--zig <zvm-root>/0.10.1/zig`).
-- `tools/verify.py` — verifica que las firmas generadas existan en el stdlib
-  instalado.
-- Instalación local: `<zvm-root>/0.10.1/lib/std` (fuente del stdlib).
+- `references/01-language-and-stdlib.md` — notas de lenguaje y stdlib fijadas a la versión.
+- `references/02-build-and-cross-compilation.md` — sistema de build y cross-compilation.
+- `zig-0.10.1-resource-map/` — notas en prosa más firmas de funciones generadas
+  (regenera con `python3 tools/gen.py --zig <zvm-root>/0.10.1/zig`).
+- Fuente local del stdlib: `<zvm-root>/0.10.1/lib/std`.
 
 > Tip: antes de inventar una firma, grepea el stdlib local:
 > `grep -rn "pub fn readToEndAlloc" <zvm-root>/0.10.1/lib/std`

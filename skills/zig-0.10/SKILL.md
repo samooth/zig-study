@@ -45,7 +45,7 @@ metadata:
 | Stdout I/O | `std.io.getStdOut().writer()` | same | `std.Io.File.stdout().writer(io, ...)` |
 | Time / sleep | `std.time.sleep(nanos)` | same | `io.sleep(duration, clock)` |
 | Random | `std.crypto.random.bytes(buf)` | same | `io.random(buf)` |
-| Default allocator | `GeneralPurposeAllocator` | same | `init.gpa` / `SafeAllocator` |
+| Default allocator | `GeneralPurposeAllocator(.{}){}` | same | `init.gpa` (DebugAllocator 0.16 / SafeAllocator 0.17) |
 | ArrayList init | `ArrayList(T){}` | same | `ArrayList(T).empty` |
 
 ## Golden rules (Zig 0.10.1)
@@ -122,40 +122,38 @@ pub fn read(path: []const u8, allocator: std.mem.Allocator) ![]u8 {
 
 ## build.zig and build.zig.zon (0.10.1)
 
-**build.zig.zon:**
+There is **no package manager and no `build.zig.zon`** in 0.10.1; dependencies
+are vendored or checked out as git submodules.
 
-```zig
-.{
-    .name = "my_app",
-    .version = "0.1.0",
-    .dependencies = &.{},
-    .ref = .{
-        .target = .native,
-        .optimize = .ReleaseFast,
-    },
-}
-```
-
-**build.zig:**
+**build.zig** (matches `zig init-exe`):
 
 ```zig
 const std = @import("std");
 
-pub fn build(b: *std.Build) void {
+pub fn build(b: *std.build.Builder) void {
     const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
+    const mode = b.standardReleaseOptions();
 
-    const exe = b.addExecutable(.{
-        .name = "my_app",
-        .root_source_file = b.path("src/main.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const exe = b.addExecutable("my_app", "src/main.zig");
+    exe.setTarget(target);
+    exe.setBuildMode(mode);
+    exe.install();
 
-    exe.root_module.link_libc = true;
-    b.installArtifact(exe);
+    const run_cmd = exe.run();
+    run_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |args| run_cmd.addArgs(args);
+    const run_step = b.step("run", "Run the app");
+    run_step.dependOn(&run_cmd.step);
+
+    const exe_tests = b.addTest("src/main.zig");
+    exe_tests.setTarget(target);
+    exe_tests.setBuildMode(mode);
+    const test_step = b.step("test", "Run unit tests");
+    test_step.dependOn(&exe_tests.step);
 }
 ```
+
+Use `exe.linkLibC()` / `exe.linkSystemLibrary("z")` on the artifact.
 
 Cross-compilation commands:
 
@@ -185,12 +183,11 @@ pub fn platformName() []const u8 {
 
 ## References
 
-- `tools/gen.py` — extracts `pub fn` from `<zig>/lib/std` and writes the
-  signature tables + `functions.html` viewer (regenerate with
-  `--zig <zvm-root>/0.10.1/zig`).
-- `tools/verify.py` — verifies generated artifacts exist in the installed
-  stdlib.
-- Local installation: `<zvm-root>/0.10.1/lib/std` (stdlib source).
+- `references/01-language-and-stdlib.md` — version-pinned language and stdlib notes.
+- `references/02-build-and-cross-compilation.md` — build system and cross-compilation.
+- `zig-0.10.1-resource-map/` — prose notes plus generated function signatures
+  (regenerate with `python3 tools/gen.py --zig <zvm-root>/0.10.1/zig`).
+- Local stdlib source: `<zvm-root>/0.10.1/lib/std`.
 
 > Tip: before inventing a signature, grep the local stdlib:
 > `grep -rn "pub fn readToEndAlloc" <zvm-root>/0.10.1/lib/std`

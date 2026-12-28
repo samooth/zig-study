@@ -4,117 +4,120 @@
 
 | Field | Value |
 |-------|-------|
-| Version | 0.17.0-dev.1662+cc6f42302 |
-| Development Status | Dev release (not yet final) |
-| Based on | 0.16.0 with continued evolution toward 1.0 |
+| Version | `0.17.0` (stable release; `zig version` prints `0.17.0`) |
+| Release Date | 2026-10-01 |
+| Development Cycle | 5 months |
+| Contributors | 206 |
+| Commits | 925 |
+| Based on | Zig 0.16.0 |
+| Bundled LLVM / Clang | LLVM 22.1.8 / Clang 22.1.8 |
 
 ## Key Themes
 
-### 1. `@cImport` Fully Removed
+### 1. Language Stability Progress
 
-The deprecated `@cImport` builtin from 0.16.0 is now completely gone. All C translation must go through the build system:
+Language design moved closer to 1.0: around 25 proposals were accepted and about
+125 rejected during the cycle. At the time of writing, 23 undecided language
+proposals remained open on Codeberg and 61 on the legacy GitHub tracker.
+Several remaining changes are source-breaking; see
+[02-breaking-changes.md](02-breaking-changes.md).
 
-```zig
-// Build system only
-const translate_c = b.addTranslateC(.{
-    .root_source_file = b.path("src/c.h"),
-    .target = target,
-});
+### 2. `@cImport` Removed and C Translation Externalized
+
+`@cImport` was deprecated in 0.16.0 and is removed in 0.17.0. In addition,
+`std.Build.Step.TranslateC` (and `b.addTranslateC`) is deprecated in favor of
+the official external `translate-c` package, which offers more configuration
+options and an independent release cadence:
+
+```bash
+zig fetch --save git+https://codeberg.org/ziglang/translate-c#zig-0.17.x
 ```
 
-### 2. New Enum Backing-Integer Builtins
+The translator is used from `build.zig` via `@import("translate_c").Translator`
+and exposes the translated module as `translator.mod`. See
+[04-migration-from-0.16.md](04-migration-from-0.16.md) for the build.zig diff.
 
-No enum builtins were renamed. `@enumFromInt` and `@intFromEnum` are unchanged from 0.16, and two new builtins were added (all four coexist):
+### 3. Build System Reworked
 
-| Builtin | Purpose |
-|---------|---------|
-| `@enumFromInt` | Convert backing integer to enum (unchanged) |
-| `@intFromEnum` | Convert enum to backing integer (unchanged) |
-| `@fromBackingInt` | New: convert backing integer to enum |
-| `@backingInt` | New: convert enum to backing integer |
+- **Configurer/maker split**: `build.zig` configuration now runs in a separate
+  process from the build graph executor, allowing configuration caching and
+  faster builds. The old "override the build runner" mechanism is removed.
+- **Build Server Protocol**: `zig build --listen=-` serves the build graph to
+  IDEs and tooling; `--print-configuration` prints the serialized configuration
+  as ZON. The split is a breaking change that prevents ZLS from working with
+  0.17.0 at release time; work continues with the ZLS team.
+- **New cache system**: binary cache format (~25% smaller), directory and
+  metadata-aware caching, cache-miss explanations, and `zig cache-cat`.
+- **Configure cache poisoning**: functions such as `findProgram` have
+  configure-time side effects and poison the configuration cache; new
+  `dependOnFileContents` / `dependOnDirectory*` APIs declare configuration
+  dependencies explicitly.
+- **Package management moved out of the compiler** into the build system
+  (`zig build`, `zig fetch`, `zig init`, `zig libc`, `zig cache-cat`).
 
-### 3. `std.builtin` → `std.lang`
+### 4. Incremental Compilation and Linkers
 
-The language-provided types have been renamed from `std.builtin` to `std.lang`:
+The new ELF linker gained broad x86_64-linux support and now enables
+incremental compilation for most x86_64-linux projects using:
 
-```zig
-// 0.16.0
-@import("std").builtin.OptimizeMode
-
-// 0.17.0
-@import("std").lang.Optimize  // or std.builtin.Optimize (deprecated alias)
+```bash
+zig build -fincremental --watch
 ```
 
-### 4. OptimizeMode Variants Lowercased
+The new ELF linker is enabled by default when incremental compilation is on,
+but is still not the default for non-incremental builds. COFF linker support
+improved substantially (objects, archives, import libraries, TLS, COMDAT,
+`gnu`/`msvc` libc), and a snapshot-based linker testing framework was added.
 
-```zig
-// 0.16.0
-.builtin.mode == .Debug
-.builtin.mode == .ReleaseSafe
+### 5. SPIR-V Backend, `@SpirvType`, and `std.spirv`
 
-// 0.17.0
-.lang.mode == .debug
-.lang.mode == .safe
-```
+The self-hosted SPIR-V backend is now multi-threaded, derives execution modes
+from calling conventions, adds `spirv_task` and `spirv_mesh` calling
+conventions, and fixed 22 bugs. The `@SpirvType` builtin creates SPIR-V types
+that have no Zig equivalent (samplers, images, sampled images, runtime arrays),
+and `std.gpu` was renamed to `std.spirv` with new image and barrier helpers.
 
-### 5. Io Backends
+### 6. Language and Stdlib Cleanups
 
-- **`Io.Dispatch`** — macOS Grand Central Dispatch backend (present since 0.16, alongside `Kqueue`)
-- **`Io.fiber`** — Fiber/context switching support (aarch64, riscv64, x86_64; present since 0.16)
-- **`crashHandler`** — VTable entry for crash handling (present since 0.16)
+- `@backingInt` and `@fromBackingInt` replace the now-deprecated
+  `@intFromEnum` and `@enumFromInt` (`zig fmt` performs the upgrade).
+- `std.builtin` was renamed to `std.lang` (deprecated alias kept).
+- `std.lang.OptimizeMode` was renamed to `std.lang.Optimize`, with lowercase
+  tags (`.debug`, `.safe`, `.fast`, `.small`).
+- `std.heap.SafeAllocator` was introduced as the thread-safe replacement for
+  `DebugAllocator` (which remains as a separate deprecated type).
+- `StackFallbackAllocator` was reworked and renamed to `BufferFirstAllocator`.
+- `@typeInfo` container data switched to struct-of-arrays style.
+- `std.zon.parse` was reworked around struct arguments.
 
-### 6. `std.spirv` — Expanded GPU Support
+### 7. Toolchain
 
-`std.gpu` renamed to `std.spirv` with significant new functionality:
+- LLVM 22.1.8 (also Clang, libc++, libc++abi, libunwind, libtsan).
+- Loop vectorization remains disabled as a workaround for an LLVM 22
+  miscompilation; re-enabling is planned for 0.18.0 with LLVM 23.
+- musl 1.2.5, glibc 2.44, Linux 7.2 headers, macOS 27.0 headers, MinGW-w64,
+  NetBSD 11.0 libc, OpenBSD 7.9 libc, WASI libc; many libc functions now come
+  from zig libc.
+- `zig libc.txt`: `gcc_dir` renamed to `cc_dir` (old name still accepted);
+  `cc_dir` is required on Linux targets.
+- `zig cc` / `zig c++` based on Clang 22.1.8.
+- `zig objdump` added for ELF/COFF inspection and linker snapshot tests.
+- Windows resource compilation (`zig rc` / `addWin32ResourceFile`) is moving
+  to an external package; the build-system API is deprecated in 0.17.0.
+- `zig fmt --complexity` reports token/AST node counts.
 
-- `Scope` enum (cross_device, device, workgroup, subgroup, invocation, queue_family, shader_call_khr)
-- `MemorySemantics` packed struct
-- `controlBarrier()`, `memoryBarrier()`, `workgroupBarrier()` functions
-- `specConst()` for specialization constants
-- `imageSampleImplicitLod()`, `imageQuerySize()`, `imageWrite()` — image operations
+## Known Issues / Regressions
 
-### 7. `SafeAllocator` — New Primary Debug Allocator
+The release notes list known regressions, including compiler-rt soft-float
+issues on x86, `std.debug.simple_panic` failing to compile, weak zig libc
+symbol overriding, response-file use cases broken by the maker/configurer
+split, and SPIR-V backend regressions. Check the official 0.17.0 release notes
+for the current list before relying on affected features.
 
-`DebugAllocator` is now a deprecated alias for `SafeAllocator`:
+## Quick Pointers
 
-```zig
-// 0.16.0
-const allocator = std.heap.DebugAllocator{};
-
-// 0.17.0
-const allocator = std.heap.SafeAllocator{};
-```
-
-### 8. `std.ascii` Module
-
-Dedicated ASCII character handling module with:
-- Character classification (`isAlphanumeric`, `isControl`, etc.)
-- Case conversion
-- Character constants (control codes, whitespace)
-- Validation functions
-
-## Removed Features
-
-| Feature | Replacement |
-|---------|-------------|
-| `@cImport` | `b.addTranslateC` in build system |
-| `StackFallbackAllocator` | Use `SmpAllocator` or manual stack allocation |
-| `std.gpu` | `std.spirv` |
-
-## Type System Changes
-
-The `@typeInfo` return types have been restructured:
-
-- **Pointer**: `is_const`/`is_volatile`/`is_allowzero`/`address_space`/`alignment` → `attrs: Attributes`
-- **Struct**: `fields`/`decls` → `field_names`/`field_types`/`field_attrs`/`decl_names`
-- **Enum**: `fields`/`decls`/`is_exhaustive` → `field_names`/`field_values`/`decl_names`/`mode: Mode`
-- **Fn**: `calling_convention`/`is_var_args`/`params` → `attrs: Attributes`/`param_types`/`param_attrs`
-- **Union**: `fields`/`decls` → `field_names`/`field_types`/`field_attrs`/`decl_names`
-- **Opaque**: `decls` → `decl_names`
-- **ErrorSet**: `?[]const Error` → `struct { error_names: ?[]const [:0]const u8 }`
-
-## Stdlib Location
-
-```
-lib/std/
-```
+- Language and stdlib breaks: [02-breaking-changes.md](02-breaking-changes.md)
+- API additions/renames: [03-stdlib-changes.md](03-stdlib-changes.md)
+- Migration recipes: [04-migration-from-0.16.md](04-migration-from-0.16.md)
+- Generated signatures: [05-function-signatures.md](05-function-signatures.md)
+- Function-level diff from 0.16: [06-api-diff-from-0.16.md](06-api-diff-from-0.16.md)

@@ -68,8 +68,8 @@
 | `std.crypto` | `crypto.zig` | All crypto primitives |
 | `std.crypto.tls` | `crypto/tls.zig` | TLS implementation |
 | `std.crypto.aes` | `crypto/aes.zig` | AES |
-| `std.crypto.aes_gcm` | `crypto/aes_gcm.zig` | AES-GCM |
-| `std.crypto.chacha20` | `crypto/chacha20.zig` | ChaCha20-Poly1305 |
+| `std.crypto.aead.aes_gcm` | `crypto/aes_gcm.zig` | AES-GCM |
+| `std.crypto.aead.chacha_poly` | `crypto/chacha20.zig` | ChaCha20-Poly1305 |
 | `std.crypto.sha2` | `crypto/sha2.zig` | SHA-2 family |
 | `std.crypto.sha3` | `crypto/sha3.zig` | SHA-3 family |
 | `std.crypto.blake2` | `crypto/blake2.zig` | BLAKE2 |
@@ -78,7 +78,7 @@
 | `std.crypto.scrypt` | `crypto/scrypt.zig` | scrypt |
 | `std.crypto.ml_dsa` | `crypto/ml_dsa.zig` | ML-DSA (post-quantum) |
 | `std.crypto.ml_kem` | `crypto/ml_kem.zig` | ML-KEM (post-quantum) |
-| `std.crypto.ascon` | `crypto/ascon.zig` | Ascon (NIST lightweight) |
+| `std.crypto.aead.ascon` | `crypto/ascon.zig` | Ascon (NIST lightweight) |
 
 ### Math
 
@@ -103,7 +103,7 @@
 
 | Module | File | Purpose |
 |--------|------|---------|
-| `std.heap.ArenaAllocator` | `heap/arena_allocator.zig` | Bump allocator |
+| `std.heap.ArenaAllocator` | `heap/ArenaAllocator.zig` | Bump allocator |
 | `std.heap.DebugAllocator` | `heap/debug_allocator.zig` | Debug allocator (was GPA) |
 | `std.heap.FixedBufferAllocator` | `heap/FixedBufferAllocator.zig` | Stack/buffer allocator |
 | `std.heap.PageAllocator` | `heap/PageAllocator.zig` | OS page allocator |
@@ -130,9 +130,10 @@
 | `std.Io.Terminal` | `Io/Terminal.zig` | Terminal/ANSI handling |
 | `std.Io.RwLock` | `Io/RwLock.zig` | Reader-writer lock |
 | `std.Io.Semaphore` | `Io/Semaphore.zig` | Semaphore |
-| `std.Io.Uring` | `Io/Uring.zig` | Linux io_uring backend |
-| `std.Io.Kqueue` | `Io/Kqueue.zig` | BSD/macOS kqueue backend |
 | `std.Io.Threaded` | `Io/Threaded.zig` | Thread-pool backend |
+| `std.Io.Evented` | `Io/fiber.zig` | Experimental stackful backend (`Uring` on Linux, `Kqueue` on BSD/macOS) |
+| `std.Io.Uring` | `Io/Uring.zig` | Linux io_uring backend (used by Evented) |
+| `std.Io.Kqueue` | `Io/Kqueue.zig` | BSD/macOS kqueue backend (used by Evented) |
 
 ### Process
 

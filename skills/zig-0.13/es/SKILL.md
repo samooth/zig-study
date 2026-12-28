@@ -48,7 +48,7 @@ metadata:
 | Aleatorio | `std.crypto.random.bytes(buf)` | igual | `io.random(buf)` |
 | Allocator por defecto | `GeneralPurposeAllocator` | igual | `init.gpa` / `SafeAllocator` |
 | ArrayList init | `ArrayList(T){}` | igual | `ArrayList(T).empty` |
-| build.zig.zon | `.name = "x"` | + `.checksum` | `.name = .x` + `.fingerprint` |
+| build.zig.zon | `.name = "x"`, dependency `.hash` (since 0.12) | `.name = .x` + `.fingerprint` (0.14) |
 
 ## Reglas de oro (Zig 0.13.0)
 
@@ -124,21 +124,17 @@ pub fn leer(path: []const u8, allocator: std.mem.Allocator) ![]u8 {
 
 ## build.zig y build.zig.zon (0.13.0)
 
-**build.zig.zon:**
-
 ```zig
+// build.zig.zon
 .{
     .name = "mi_app",
     .version = "0.1.0",
-    .dependencies = &.{},
-    .ref = .{
-        .target = .native,
-        .optimize = .ReleaseFast,
-    },
+    .dependencies = .{},
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
 }
 ```
 
-**build.zig:**
+**build.zig** (igual que `zig init`):
 
 ```zig
 const std = @import("std");
@@ -153,11 +149,28 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-
-    exe.root_module.link_libc = true;
     b.installArtifact(exe);
+
+    const run_cmd = b.addRunArtifact(exe);
+    run_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |args| run_cmd.addArgs(args);
+    const run_step = b.step("run", "Run the app");
+    run_step.dependOn(&run_cmd.step);
+
+    const exe_unit_tests = b.addTest(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const run_exe_unit_tests = b.addRunArtifact(exe_unit_tests);
+    const test_step = b.step("test", "Run unit tests");
+    test_step.dependOn(&run_exe_unit_tests.step);
 }
 ```
+
+En 0.13.0 la caché de paquetes es `.zig-cache` (renombrada desde
+`zig-cache`), y `zig fetch --save <url>` añade una dependencia a
+`build.zig.zon`. Enlaza libc con `exe.linkLibC()`.
 
 Comandos de cross-compilation:
 
@@ -187,12 +200,11 @@ pub fn platformName() []const u8 {
 
 ## Referencias
 
-- `tools/gen.py` — extrae `pub fn` de `<zig>/lib/std` y escribe las tablas de
-  firmas + `functions.html` (regenera con
-  `--zig <zvm-root>/0.13.0/zig`).
-- `tools/verify.py` — verifica que las firmas generadas existan en el stdlib
-  instalado.
-- Instalación local: `<zvm-root>/0.13.0/lib/std` (fuente del stdlib).
+- `references/01-language-and-stdlib.md` — notas de lenguaje y stdlib fijadas a la versión.
+- `references/02-build-and-cross-compilation.md` — sistema de build y cross-compilation.
+- `zig-0.13.0-resource-map/` — notas en prosa más firmas de funciones generadas
+  (regenera con `python3 tools/gen.py --zig <zvm-root>/0.13.0/zig`).
+- Fuente local del stdlib: `<zvm-root>/0.13.0/lib/std`.
 
 > Tip: antes de inventar una firma, grepea el stdlib local:
 > `grep -rn "pub fn readToEndAlloc" <zvm-root>/0.13.0/lib/std`

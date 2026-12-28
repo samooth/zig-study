@@ -6,15 +6,23 @@
 
 `@Type` has been removed. Use focused builtins instead:
 
+`@Type` is removed completely (it does not work for enums or any other type).
+It is replaced by focused builtins:
+
 | Old | New |
 |-----|-----|
-| `@Type(.{ .@"enum" = ... })` | `@Type(.{ .@"enum" = ... })` — still works for enums |
-| `@Type(.{ .@"struct" = ... })` | Construct struct types via `@Type` or comptime |
-| `@Type(.{ .@"union" = ... })` | Construct union types via `@Type` or comptime |
-| `@TypeInfo(T)` | `@typeInfo(T)` (lowercase `t`) |
-| `@typeName(T)` | `@typeName(T)` (unchanged) |
+| `@Type(.{ .int = .{ .signedness = s, .bits = n } })` | `@Int(s, n)` |
+| `@Type(.{ .@"struct" = ... })` | `@Struct(layout, backing_int, field_names, field_types, field_attrs)` |
+| `@Type(.{ .@"union" = ... })` | `@Union(layout, arg_type, field_names, field_types, field_attrs)` |
+| `@Type(.{ .@"enum" = ... })` | `@Enum(tag_int, mode, field_names, field_values)` |
+| tuple type via `@Type(.{ .@"struct" = ... .is_tuple = true })` | `@Tuple(&.{ u32, bool })` |
+| `@Type(.{ .pointer = ... })` | `@Pointer(size, attrs, Element, sentinel)` |
+| `@Type(.{ .@"fn" = ... })` | `@Fn(param_types, param_attrs, return_type, attrs)` |
+| `@Type(.enum_literal)` | `@EnumLiteral()` |
+| `@TypeInfo(T)` | `@typeInfo(T)` (lowercase `t`, unchanged) |
 
-**Note:** You can no longer reify tuple types with `comptime` fields, or reify error sets.
+**Note:** `@Type` used to allow reifying tuple types with `comptime` fields and
+error sets; those use cases have no direct replacement.
 
 ### @cImport Deprecated
 
@@ -143,9 +151,9 @@ try std.process.lockMemoryAll(.{ .current = true, .future = true });
 
 ### Cryptography Additions
 
-- `std.crypto.aes_siv` — AES-SIV (nonce-reuse resistant)
-- `std.crypto.aes_gcm_siv` — AES-GCM-SIV (nonce-reuse resistant, good for embedded)
-- `std.crypto.ascon` — Ascon-AEAD, Ascon-Hash, Ascon-CHash (NIST SP 800-232)
+- `std.crypto.aead.aes_siv` — AES-SIV (nonce-reuse resistant)
+- `std.crypto.aead.aes_gcm_siv` — AES-GCM-SIV (nonce-reuse resistant, good for embedded)
+- `std.crypto.aead.ascon` — Ascon-AEAD, Ascon-Hash, Ascon-CHash (NIST SP 800-232)
 
 ### Compression
 
@@ -161,7 +169,10 @@ try std.process.lockMemoryAll(.{ .current = true, .future = true });
 
 | Old | New |
 |-----|-----|
-| `{D}` (duration) | `{f}` with `std.Io.Duration{ .nanoseconds = ns }` |
+| `{D}` format specifier | `{f}` with `std.Io.Duration{ .nanoseconds = ns }` |
+
+The `{D}` format specifier was removed; format `std.Io.Duration` through its
+format method (`{f}`).
 
 ## Allocator Changes
 

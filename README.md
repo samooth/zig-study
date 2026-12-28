@@ -33,7 +33,7 @@ Deep-dive documentation for Zig 0.16.0 — release facts, std.Io architecture, l
 
 ### zig-0.17.0-resource-map
 
-Changes from 0.16.0 to 0.17.0 — breaking changes, stdlib diffs, migration guide, and API diff showing added/removed function signatures between versions.
+Documentation for the stable Zig 0.17.0 release — release overview, breaking changes from 0.16.0, stdlib changes, migration guide, API diff, and extracted function signatures.
 
 ### zig-0.18.0-resource-map
 
@@ -52,11 +52,11 @@ Full reference for each older stable release, generated directly from the instal
 | 0.14.0 | `zig-0.14.0-resource-map/` | 7,176 `pub fn` signatures |
 | 0.18.0 | `zig-0.18.0-resource-map/` | 8,382 `pub fn` signatures (master/dev) |
 
-Each contains an `NN-function-signatures.md` table and an interactive `functions.html` viewer, both regenerated from the matching `<zig>/lib/std`.
+Each contains prose documentation plus an `NN-function-signatures.md` table and an interactive `functions.html` viewer, both regenerated from the matching `<zig>/lib/std`.
 
 ### skills/zig/ (SKILL.md)
 
-An AI coding agent skill (compatible with Claude Code, OpenCode, Codex) for mastering Zig 0.16/0.17. Lean entry point (243 lines) with 13 progressive-disclosure reference files covering critical patterns, language reference, std.Io, process, allocators, collections, encoding, crypto, build system, common errors, idioms, migration, and key function signatures.
+An AI coding agent skill (compatible with Claude Code, OpenCode, Codex) for mastering Zig 0.16 and stable 0.17.0. Lean entry point with 13 progressive-disclosure reference files covering critical patterns, language reference, std.Io, process, allocators, collections, encoding, crypto, build system, common errors, idioms, migration, and key function signatures. English-only (the versioned skills 0.10–0.14 include Spanish `es/SKILL.md` copies).
 
 ### skills/zig-multios/ (SKILL.md)
 
@@ -64,16 +64,17 @@ An AI coding agent skill for **cross-platform Zig** (Windows, Linux, macOS, Andr
 
 ### Versioned skills (skills/zig-0.10 … skills/zig-0.14)
 
-One skill per stable release for the older Zig toolchains installed under
+One skill per older stable release (0.10.1–0.14.0) for toolchains installed under
 `<zvm-root>/` (note: these are managed by **zvm**, not nvm). Each skill
-is a lean `SKILL.md` entry point covering language semantics, std library
-(pre-`std.Io` era), allocators, `build.zig`/`build.zig.zon`, and
-cross-compilation for that exact version.
+is a lean `SKILL.md` entry point with version-pinned `references/` covering
+language and standard library notes plus `build.zig`/`build.zig.zon` and
+cross-compilation. English default; Spanish copies live in each skill's `es/`
+directory.
 
 ## Purpose
 
-- **Resource maps**: Comprehensive, grep-friendly documentation of the Zig 0.16.0 and 0.17.0 standard libraries, with function signatures extracted directly from the installed stdlib source
-- **Skill file**: Enables LLM coding agents to write correct, idiomatic Zig code by providing version-pinned patterns, WRONG→CORRECT code examples, error→fix tables, and best practices
+- **Resource maps**: Comprehensive, grep-friendly documentation of each covered Zig release (0.10.1–0.14.0, 0.16.0, 0.17.0, plus the 0.18.0 master line), with function signatures extracted directly from the installed stdlib source
+- **Skill files**: Enable LLM coding agents to write correct, idiomatic Zig code by providing version-pinned patterns, WRONG→CORRECT code examples, error→fix tables, and best practices
 
 ## Usage
 
@@ -109,13 +110,13 @@ cp -r skills/zig-0.14 ~/.config/opencode/skills/zig-0.14
 | 0.13.0 | Stable release | `skills/zig-0.13/` |
 | 0.14.0 | Stable release | `skills/zig-0.14/` |
 | 0.16.0 | Stable release | `skills/zig/` + `zig-0.16.0-resource-map/` |
-| 0.17.0 | Dev release | `skills/zig/` + `zig-0.17.0-resource-map/` |
+| 0.17.0 | Stable release | `skills/zig/` + `zig-0.17.0-resource-map/` |
 | 0.18.0 | Master/dev | `zig-0.18.0-resource-map/` |
 | multi-OS | Cross-platform (0.16/0.17) | `skills/zig-multios/` |
 
 ## Stats
 
-- Dozens of markdown reference files across 7 Zig versions
+- Dozens of markdown reference files across 8 Zig versions (0.10.1–0.17.0 plus master)
 - Function signatures generated from actual installed stdlib source (`tools/gen.py`)
 - Skills and resource maps verified against real Zig compilers (`tools/verify.py`)
 
@@ -127,11 +128,12 @@ produced directly from the installed Zig standard library so they can never
 drift from the compiler.
 
 Each resource map is pinned to the exact Zig build it was generated against
-(the version is stamped into the generated files). The current 0.17.0 docs
-target `0.17.0-dev.1662+cc6f42302` (the dev snapshot installed via zvm).
+(the version is stamped into the generated files). Stable resource maps target
+the corresponding release (for example, `0.17.0`), while the `0.18.0` map
+targets the current master/dev build.
 
 ```bash
-# regenerate 0.16.0 and 0.17.0 (requires the matching zvm installs)
+# regenerate 0.16.0 and 0.17.0 (override Z16/Z17 or ZVM_ROOT for your install)
 make gen
 
 # regenerate + verify every listed function exists in the installed stdlib

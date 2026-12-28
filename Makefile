@@ -4,7 +4,7 @@ Z18 ?= <zvm-root>/master/zig
 
 # Zig version manager root (zvm, not nvm). All stable Zig toolchains installed
 # under <zvm-root>/: 0.10.1 0.11.0 0.12.0 0.13.0 0.14.0 0.16.0 0.17.0 (+ master)
-# ZVM_ROOT must point to your local zvm installations (e.g. ~/.zvm).
+# ZVM_ROOT must point to your local zvm installations.
 # Adjust this default or override via `make ZVM_ROOT=/path/to/zvm ...`.
 ZVM_ROOT ?= <zvm-root>
 # Versions to regenerate/verify with `gen-all` / `verify-all`.

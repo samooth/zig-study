@@ -48,9 +48,9 @@ metadata:
 | Stdout I/O | `std.io.getStdOut().writer()` | `std.Io.File.stdout().writer(io, ...)` |
 | Time / sleep | `std.time.sleep(nanos)` | `io.sleep(duration, clock)` |
 | Random | `std.crypto.random.bytes(buf)` | `io.random(buf)` |
-| Default allocator | `std.heap.GeneralPurposeAllocator` | `init.gpa` / `SafeAllocator` |
+| Default allocator | `std.heap.GeneralPurposeAllocator(.{}){}` | `init.gpa` (DebugAllocator 0.16 / SafeAllocator 0.17) |
 | ArrayList init | `ArrayList(T){}` | `ArrayList(T).empty` |
-| build.zig.zon | `.name = "x"` | `.name = .x` + `.fingerprint` |
+| build.zig.zon | `.name = "x"` (0.12-0.13) | `.name = .x` + `.fingerprint` (0.14) |
 | `@enumFromInt/@intFromEnum` | standard | `@fromBackingInt/@backingInt` added in 0.17 |
 
 ## Golden rules (Zig 0.14.0)
@@ -72,7 +72,7 @@ metadata:
 ```zig
 // CORRECT — 0.14.0 style (no Init, no mandatory global io)
 pub fn main() !void {
-    var gpa = std.heap.GeneralPurposeAllocator{};
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -138,22 +138,22 @@ pub fn read(path: []const u8, allocator: std.mem.Allocator) ![]u8 {
 
 ## build.zig and build.zig.zon (0.14.0)
 
-**build.zig.zon:**
-
 ```zig
+// build.zig.zon
 .{
-    .name = "my_app",
+    .name = .my_app,
     .version = "0.1.0",
-    .dependencies = &.{},
-    .checksum = "...", // content hash required in 0.14
-    .ref = .{
-        .target = .native,
-        .optimize = .ReleaseFast,
-    },
+    .fingerprint = 0x0123456789abcdef,
+    .minimum_zig_version = "0.14.0",
+    .dependencies = .{},
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
 }
 ```
 
-**build.zig:**
+`name` is an enum literal and `fingerprint` is required in 0.14.0 (delete the
+field and run `zig build` to let the toolchain generate your own).
+
+**build.zig** (matches `zig init` — modules are first-class):
 
 ```zig
 const std = @import("std");
@@ -162,17 +162,34 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const exe = b.addExecutable(.{
-        .name = "my_app",
+    const exe_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
     });
 
-    exe.root_module.link_libc = true;
+    const exe = b.addExecutable(.{
+        .name = "my_app",
+        .root_module = exe_mod,
+    });
     b.installArtifact(exe);
+
+    const run_cmd = b.addRunArtifact(exe);
+    run_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |args| run_cmd.addArgs(args);
+    const run_step = b.step("run", "Run the app");
+    run_step.dependOn(&run_cmd.step);
+
+    const exe_unit_tests = b.addTest(.{ .root_module = exe_mod });
+    const run_exe_unit_tests = b.addRunArtifact(exe_unit_tests);
+    const test_step = b.step("test", "Run unit tests");
+    test_step.dependOn(&run_exe_unit_tests.step);
 }
 ```
+
+`b.addLibrary(.{ .linkage = .static, .name = "...", .root_module = mod })`
+replaces `addStaticLibrary`. Link libc with `exe.linkLibC()` or via
+`.link_libc = true` in the module options.
 
 Cross-compilation commands:
 
@@ -202,14 +219,11 @@ pub fn platformName() []const u8 {
 
 ## References
 
-- `tools/gen.py` — extracts `pub fn` from `<zig>/lib/std` and writes the
-  signature tables + `functions.html` viewer (regenerate with
-  `--zig <zvm-root>/0.14.0/zig`).
-- `tools/verify.py` — verifies generated artifacts exist in the installed
-  stdlib.
-- Deep dive: `zig-0.16.0-resource-map/` and `zig-0.17.0-resource-map/` in this
-  repo (conceptual reference only; signatures differ in 0.14.0).
-- Local installation: `<zvm-root>/0.14.0/lib/std` (stdlib source).
+- `references/01-language-and-stdlib.md` — version-pinned language and stdlib notes.
+- `references/02-build-and-cross-compilation.md` — build system and cross-compilation.
+- `zig-0.14.0-resource-map/` — prose notes plus generated function signatures
+  (regenerate with `python3 tools/gen.py --zig <zvm-root>/0.14.0/zig`).
+- Local stdlib source: `<zvm-root>/0.14.0/lib/std`.
 
 > Tip: before inventing a signature, grep the local stdlib:
 > `grep -rn "pub fn readToEndAlloc" <zvm-root>/0.14.0/lib/std`

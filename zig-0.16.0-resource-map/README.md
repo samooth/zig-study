@@ -2,7 +2,7 @@
 
 A comprehensive reference for Zig 0.16.0 — its architecture, APIs, breaking changes, and migration paths.
 
-**Release Date:** April 14, 2026 | **Dev Cycle:** 8 months | **Contributors:** 244 | **Commits:** 1183
+**Release Date:** April 13, 2026 | **Dev Cycle:** 8 months | **Contributors:** 244 | **Commits:** 1183
 
 ## Documents
 
@@ -40,7 +40,7 @@ pub fn main(init: std.process.Init) !void {
 2. **Juicy Main** — `std.process.Init` dependency injection eliminates allocator/env boilerplate
 3. **@cImport Deprecated** — C translation moves to `b.addTranslateC` in the build system
 4. **@Type Removed** — Replaced by focused builtins (`@typeInfo`, `@typeName`, etc.)
-5. **Unmanaged Containers** — `ArrayList`/`HashMap` variants consolidated; use `.empty` init
+5. **Unmanaged Containers** — `PriorityQueue`/`PriorityDequeue` and `ArrayHashMap` variants become unmanaged; `std.ArrayList` uses `.empty` and allocator-passed methods
 6. **New ELF Linker** — 66% faster incremental link times
 7. **Self-hosted Backend Maturation** — Faster debug builds without LLVM
 

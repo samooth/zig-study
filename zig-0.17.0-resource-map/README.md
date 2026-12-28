@@ -1,42 +1,67 @@
 # Zig 0.17.0 Resource Map
 
-A comprehensive reference for Zig 0.17.0 — changes from 0.16.0, new features, and migration paths.
+A reference for **Zig 0.17.0, stable** — changes from 0.16.0, new and removed
+APIs, and migration guidance.
 
-**Version:** 0.17.0-dev.1662+cc6f42302 | **Source:** `<zig-install-dir>/lib/std/`
+**Version:** `0.17.0` (stable) | **Release date:** 2026-10-01 | **Source:** `<zvm-root>/0.17.0/lib/std/`
 
 ## Documents
 
 | File | Contents |
 |------|----------|
-| [01-release-overview.md](01-release-overview.md) | Release facts and key themes |
-| [02-breaking-changes.md](02-breaking-changes.md) | All breaking changes from 0.16.0 |
-| [03-stdlib-changes.md](03-stdlib-changes.md) | New/removed/renamed modules |
-| [04-migration-from-0.16.md](04-migration-from-0.16.md) | Side-by-side 0.16 → 0.17 migration |
-| [05-function-signatures.md](05-function-signatures.md) | All pub fn signatures extracted from stdlib |
-| [06-api-diff-from-0.16.md](06-api-diff-from-0.16.md) | Added/removed functions between versions |
+| [01-release-overview.md](01-release-overview.md) | Release facts, key themes, toolchain, known issues |
+| [02-breaking-changes.md](02-breaking-changes.md) | Language, stdlib, and build-system breaking changes |
+| [03-stdlib-changes.md](03-stdlib-changes.md) | New, renamed, deprecated, and removed stdlib APIs |
+| [04-migration-from-0.16.md](04-migration-from-0.16.md) | Side-by-side 0.16 → 0.17 migration guide |
+| [05-function-signatures.md](05-function-signatures.md) | All `pub fn` signatures extracted from stdlib (generated) |
+| [06-api-diff-from-0.16.md](06-api-diff-from-0.16.md) | Added/removed public functions between 0.16.0 and 0.17.0 |
 
 ## Quick Comparison: 0.16.0 vs 0.17.0
 
-| Feature | 0.16.0 | 0.17.0 |
-|---------|--------|--------|
-| `@cImport` | Deprecated | **Removed** |
-| `@enumFromInt` | Available | Still works; new `@fromBackingInt` added |
-| `@intFromEnum` | Available | Still works; new `@backingInt` added |
-| `std.builtin` | Primary module | Deprecated alias for `std.lang` |
-| `OptimizeMode` | `.Debug`, `.ReleaseSafe` | `.debug`, `.safe` (lowercase) |
-| `std.gpu` | Available | Renamed to `std.spirv` |
-| `Io.Uring` | Available | `std.Io.Uring` in both 0.16 and 0.17 (low-level `os.linux.IoUring` is a separate type) |
-| `StackFallbackAllocator` | Available | **Removed** |
-| `DebugAllocator` | Primary | Deprecated alias for `SafeAllocator` |
-| `std.ascii` | Available | Available in both 0.16 and 0.17 |
-| `Io.Dispatch` | Available | Available in both 0.16 and 0.17 (macOS Grand Central Dispatch) |
-| `Io.fiber` | Available | Available in both 0.16 and 0.17 (fiber/context switching) |
-| `crashHandler` in VTable | Present | Present in both 0.16 and 0.17 |
+| Area | 0.16.0 | 0.17.0 |
+|------|--------|--------|
+| `@cImport` | Deprecated, still compiled | **Removed**; use the external `translate-c` package |
+| C translation step | `std.Build.Step.TranslateC` | Deprecated; prefer external `translate-c` package |
+| Enum conversion builtins | `@enumFromInt` / `@intFromEnum` | Deprecated; new `@fromBackingInt` / `@backingInt` (`zig fmt` upgrades) |
+| Language module | `std.builtin` | `std.lang` (`std.builtin` remains a deprecated alias) |
+| Optimization enum | `std.builtin.OptimizeMode` (`.Debug`, `.ReleaseSafe`, …) | `std.lang.Optimize` (`.debug`, `.safe`, `.fast`, `.small`); old names deprecated |
+| Debug allocator | `std.heap.DebugAllocator` | `std.heap.SafeAllocator` introduced; `DebugAllocator` remains a separate deprecated type (not an alias) |
+| Stack-fallback allocator | `std.heap.StackFallbackAllocator` / `stackFallback` | Removed; `std.heap.BufferFirstAllocator` with an explicit buffer argument |
+| Type reflection | `@typeInfo(T).@"struct".fields`, `info.pointer.is_const`, … | Struct-of-arrays: `@typeInfo(T).@"struct".field_names` / `field_types` / `field_attrs` / `decl_names`; pointer uses `attrs` |
+| GPU module | `std.gpu` | `std.spirv`; new `@SpirvType` builtin |
+| ArrayList | `getLastOrNull` / `getLast` | `last()` returns `?T`; `lastPtr()` added; `getLastOrNull` deprecated |
+| `std.zon.parse` | Result + diagnostics structs | Struct-argument API with gpa/arena/source/diagnostics |
+| Build root | `b.build_root` | `b.root` |
+| Run step path args | `addFileArg`, `addOutputFileArg`, … | `addFileArg2`, `addOutputFileArg2`, … with options |
+| Build process model | Single build runner | Separate configurer and maker processes; Build Server Protocol (`--listen=-`) |
 
-## Stdlib Location
+## Present in Both 0.16.0 and 0.17.0 (Not New in 0.17)
+
+These are sometimes misreported as new in 0.17.0:
+
+- `std.Io.Dispatch` (macOS/iOS evented backend), `std.Io.fiber`, `std.Io.Uring`
+- `std.Io.VTable.crashHandler`
+- `std.Io.Threaded.io()`
+- `std.ascii`
+- `std.Options.networking`
+- `std.heap.BrkAllocator`, `std.heap.SmpAllocator` / `std.heap.smp_allocator`
+- `std.array_hash_map.Custom/Auto/String` and the deprecated `*ArrayHashMapUnmanaged`
+  aliases
+- `std.ArrayList` using `.empty` / allocator-passed methods (already in 0.16.0)
+
+## Stdlib Location and Tooling
 
 ```
-lib/std/
+<zvm-root>/0.17.0/lib/std/
 ```
 
-Verify with: `zig env` → `std_dir`
+```bash
+# Check the installed compiler version (prints: 0.17.0)
+<zvm-root>/0.17.0/zig version
+
+# Regenerate the signature table + HTML viewer (git-ignored)
+python3 tools/gen.py --zig <zvm-root>/0.17.0/zig
+
+# Verify generated artifacts against the installed stdlib
+python3 tools/verify.py --zig <zvm-root>/0.17.0/zig
+```

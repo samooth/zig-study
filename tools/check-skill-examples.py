@@ -17,7 +17,10 @@ comment are ignored (e.g. C-interop snippets needing a real header file, or
 build-system-only fragments).
 
 Usage:
-    python3 tools/check-skill-examples.py [--zig16 PATH] [--zig17 PATH]
+    python3 tools/check-skill-examples.py
+
+Compiler discovery uses ZIG16/ZIG17 or the ZVM_ROOT environment variable
+(defaulting to the zvm directory in your home directory).
 """
 from __future__ import annotations
 
@@ -56,7 +59,7 @@ def find_zigs() -> dict[str, str]:
     if env17:
         zigs["0.17"] = env17
     if not zigs:
-        zvm = os.path.expanduser("~/.zvm")
+        zvm = os.environ.get("ZVM_ROOT", os.path.join(os.path.expanduser("~"), ".zvm"))
         if os.path.isdir(zvm):
             for name in sorted(os.listdir(zvm)):
                 cand = os.path.join(zvm, name, "zig")
@@ -100,14 +103,30 @@ def needs_std(body: str) -> bool:
     return "std." in body
 
 
+TOP_FN_RE = re.compile(r"^(?:pub\s+|export\s+)?(?:inline\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", re.M)
+
+
+def force_top_level_refs(code: str) -> str:
+    """Reference every top-level fn so Zig's lazy analysis actually checks its body."""
+    names = []
+    for line_no, line in enumerate(code.splitlines()):
+        m = re.match(r"^(?:pub\s+|export\s+)?(?:inline\s+)?fn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", line)
+        if m and m.group(1) not in names:
+            names.append(m.group(1))
+    if not names:
+        return code
+    refs = "\n".join(f"    _ = &{n};" for n in names)
+    return code + "\ncomptime {\n" + refs + "\n}\n"
+
+
 def run_compile(zig: str, code: str) -> tuple[bool, str]:
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "snippet.zig")
         with open(path, "w") as f:
-            f.write(code)
+            f.write(force_top_level_refs(code))
         try:
             r = subprocess.run(
-                [zig, "build-obj", path],
+                [zig, "test", "--test-no-exec", path],
                 capture_output=True, text=True, timeout=120, cwd=d,
             )
         except subprocess.TimeoutExpired:
@@ -155,12 +174,18 @@ def check_block(zigs: dict[str, str], info: str, body: str, src: str, line: int)
     if skip:
         return [("SKIP", src, line, "marked skip-check")]
 
+    # Fence info may pin a block to a version, e.g. ```zig 0.16 or ```zig 0.17.
+    requested = set(re.findall(r"0\.(?:16|17)", info))
+    selected = {v: z for v, z in zigs.items() if not requested or v in requested}
+    if requested and not selected:
+        return [("SKIP", src, line, "no matching compiler for fence version")]
+
     def verdict(body: str):
         """Return ("PASS"|"SKIP"|"FAIL", detail) for a snippet compiled against
-        both versions (as-is and wrapped)."""
+        the selected versions (as-is and wrapped)."""
         a_ok = w_ok = False
         errs = {}
-        for ver, zig in zigs.items():
+        for ver, zig in selected.items():
             a, ae, w, we = compile_variants(zig, body)
             errs[ver] = (ae, we)
             a_ok = a_ok or a
@@ -168,14 +193,14 @@ def check_block(zigs: dict[str, str], info: str, body: str, src: str, line: int)
         if a_ok or w_ok:
             return "PASS", "compiles"
         # Gather every compiler error line from both interpretations/versions.
-        all_errs = [l for v in zigs for e in errs[v] for l in e.splitlines()
+        all_errs = [l for v in selected for e in errs[v] for l in e.splitlines()
                     if "error:" in l]
         # A real API mistake (wrong member/field/arity/type) is a genuine doc
         # bug. Anything else (undeclared id, partial listing, unused local,
         # structural fragment) is an illustrative snippet needing context.
         if any(REAL_API_RE.search(l) for l in all_errs):
             return "FAIL", "fails to compile:\n" + "\n".join(
-                f"  [{v}] asis: {errs[v][0]}\n  [{v}] wrapped: {errs[v][1]}" for v in zigs
+                f"  [{v}] asis: {errs[v][0]}\n  [{v}] wrapped: {errs[v][1]}" for v in selected
             )
         return "SKIP", "documentation fragment (non-API error)"
 

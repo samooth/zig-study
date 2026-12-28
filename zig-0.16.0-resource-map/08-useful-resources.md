@@ -73,8 +73,6 @@ git clone https://codeberg.org/ziglang/zig-bootstrap
 | Resource | URL | Description |
 |----------|-----|-------------|
 | Migration Docs for AI | https://gist.github.com/shreeve/ee32c3e3d7173f2dbf5618faf5e8d60c | Comprehensive 0.15→0.16 migration guide |
-| Zig 0.16 Migration Skill | https://github.com/MysticalDevil/zig-0-16-migration | AI skill for migration with verified examples |
-| Zig 0.16 SKILL.md | https://github.com/zigcc/skills/blob/main/zig-0.16/SKILL.md | Structured migration guidance |
 | translate-c Guide | https://codeberg.org/ziglang/zig/pulls/31451 | @cImport → build system migration |
 
 ## Learning Resources
@@ -128,7 +126,6 @@ git clone https://codeberg.org/ziglang/zig-bootstrap
 | Zig 0.16.0: Juicy Main | https://simonwillison.net/2026/Apr/15/juicy-main/ |
 | Zig 0.16.0 Migration Guide | https://byteiota.com/zig-0-16-0-juicy-main-i-o-interfaces-what-breaks/ |
 | Zig in 2026: Colorless Async I/O | https://blog.bokvi.com/blog/zig-in-2026/ |
-| Zig 0.16.0 — I/O as Interface | https://www.youngju.dev/blog/2026-07-16-zig-016-io-interface.en |
 | Zig translate-c Tool | https://www.luisllamas.es/en/zig-translate-c-tool |
 | C Interop in Zig 0.16 | https://www.luisllamas.es/en/zig-c-interop/ |
 

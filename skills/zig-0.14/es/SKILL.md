@@ -51,7 +51,7 @@ metadata:
 | Aleatorio | `std.crypto.random.bytes(buf)` | `io.random(buf)` |
 | Allocator por defecto | `std.heap.GeneralPurposeAllocator` | `init.gpa` / `SafeAllocator` |
 | ArrayList init | `ArrayList(T){}` | `ArrayList(T).empty` |
-| build.zig.zon | `.name = "x"` | `.name = .x` + `.fingerprint` |
+| build.zig.zon | `.name = "x"` (0.12-0.13) | `.name = .x` + `.fingerprint` (0.14) |
 | `@enumFromInt/@intFromEnum` | estándar | `@fromBackingInt/@backingInt` añadido en 0.17 |
 
 ## Reglas de oro (Zig 0.14.0)
@@ -73,7 +73,7 @@ metadata:
 ```zig
 // CORRECT — 0.14.0 style (sin Init, sin io global obligatorio)
 pub fn main() !void {
-    var gpa = std.heap.GeneralPurposeAllocator{};
+    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -139,22 +139,22 @@ pub fn leer(path: []const u8, allocator: std.mem.Allocator) ![]u8 {
 
 ## build.zig y build.zig.zon (0.14.0)
 
-**build.zig.zon:**
-
 ```zig
+// build.zig.zon
 .{
-    .name = "mi_app",
+    .name = .mi_app,
     .version = "0.1.0",
-    .dependencies = &.{},
-    .checksum = "...", // hash de contenido requerido en 0.14
-    .ref = .{
-        .target = .native,
-        .optimize = .ReleaseFast,
-    },
+    .fingerprint = 0x0123456789abcdef,
+    .minimum_zig_version = "0.14.0",
+    .dependencies = .{},
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
 }
 ```
 
-**build.zig:**
+`name` es un literal de enum y `fingerprint` es obligatorio en 0.14.0 (borra el
+campo y ejecuta `zig build` para que la toolchain genere el tuyo).
+
+**build.zig** (igual que `zig init` — los módulos son de primera clase):
 
 ```zig
 const std = @import("std");
@@ -163,17 +163,34 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const exe = b.addExecutable(.{
-        .name = "mi_app",
+    const exe_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
     });
 
-    exe.root_module.link_libc = true;
+    const exe = b.addExecutable(.{
+        .name = "mi_app",
+        .root_module = exe_mod,
+    });
     b.installArtifact(exe);
+
+    const run_cmd = b.addRunArtifact(exe);
+    run_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |args| run_cmd.addArgs(args);
+    const run_step = b.step("run", "Run the app");
+    run_step.dependOn(&run_cmd.step);
+
+    const exe_unit_tests = b.addTest(.{ .root_module = exe_mod });
+    const run_exe_unit_tests = b.addRunArtifact(exe_unit_tests);
+    const test_step = b.step("test", "Run unit tests");
+    test_step.dependOn(&run_exe_unit_tests.step);
 }
 ```
+
+`b.addLibrary(.{ .linkage = .static, .name = "...", .root_module = mod })`
+sustituye a `addStaticLibrary`. Enlaza libc con `exe.linkLibC()` o mediante
+`.link_libc = true` en las opciones del módulo.
 
 Comandos de cross-compilation:
 
@@ -203,13 +220,11 @@ pub fn platformName() []const u8 {
 
 ## Referencias
 
-- `tools/gen.py` — extrae `pub fn` de `<zig>/lib/std` y escribe las tablas de
-  firmas + `functions.html` (regenera con `--zig <zvm-root>/0.14.0/zig`).
-- `tools/verify.py` — verifica que las firmas generadas existan en el stdlib
-  instalado.
-- Deep dive: `zig-0.16.0-resource-map/` y `zig-0.17.0-resource-map/` de este
-  repo (solo como referencia conceptual; las firmas difieren en 0.14.0).
-- Instalación local: `<zvm-root>/0.14.0/lib/std` (fuente del stdlib).
+- `references/01-language-and-stdlib.md` — notas de lenguaje y stdlib fijadas a la versión.
+- `references/02-build-and-cross-compilation.md` — sistema de build y cross-compilation.
+- `zig-0.14.0-resource-map/` — notas en prosa más firmas de funciones generadas
+  (regenera con `python3 tools/gen.py --zig <zvm-root>/0.14.0/zig`).
+- Fuente local del stdlib: `<zvm-root>/0.14.0/lib/std`.
 
 > Tip: antes de inventar una firma, grepea el stdlib local:
 > `grep -rn "pub fn readToEndAlloc" <zvm-root>/0.14.0/lib/std`

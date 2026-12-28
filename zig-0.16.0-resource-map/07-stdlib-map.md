@@ -98,6 +98,8 @@ Io/
 ├── net/
 │   ├── HostName.zig
 │   └── test.zig
+├── Dispatch.zig      — Async operation dispatch
+├── fiber.zig         — Experimental stackful backend support
 ├── Terminal.zig      — Terminal handling / ANSI codes
 ├── RwLock.zig        — Reader-writer lock
 ├── Semaphore.zig     — Semaphore primitive
@@ -118,14 +120,13 @@ process/
 
 ```
 heap/
-├── arena_allocator.zig      — ArenaAllocator (bump allocator)
-├── debug_allocator.zig      — DebugAllocator (renamed from GPA)
+├── ArenaAllocator.zig       — Bump allocator
+├── debug_allocator.zig      — DebugAllocator (replaces GPA)
 ├── FixedBufferAllocator.zig — Stack/buffer allocator
 ├── PageAllocator.zig        — OS page allocator
-├── SmpAllocator.zig         — SMP-optimized allocator (new)
-├── sbrk_allocator.zig       — sbrk-based allocator
-├── memory_pool.zig          — Single-type memory pool
-└── WasmAllocator.zig        — WebAssembly allocator
+├── SmpAllocator.zig         — SMP-optimized allocator
+├── BrkAllocator.zig         — brk-based allocator
+└── memory_pool.zig          — Single-type memory pool
 ```
 
 ## Build/ Subdirectory

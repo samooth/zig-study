@@ -45,9 +45,9 @@ metadata:
 | Stdout I/O | `std.io.getStdOut().writer()` | same | `std.Io.File.stdout().writer(io, ...)` |
 | Time / sleep | `std.time.sleep(nanos)` | same | `io.sleep(duration, clock)` |
 | Random | `std.crypto.random.bytes(buf)` | same | `io.random(buf)` |
-| Default allocator | `GeneralPurposeAllocator` | same | `init.gpa` / `SafeAllocator` |
+| Default allocator | `GeneralPurposeAllocator(.{}){}` | same | `init.gpa` (DebugAllocator 0.16 / SafeAllocator 0.17) |
 | ArrayList init | `ArrayList(T){}` | same | `ArrayList(T).empty` |
-| build.zig.zon | `.name = "x"` | + `.checksum` | `.name = .x` + `.fingerprint` |
+| build.zig.zon | `.name = "x"`, dependency `.hash` (since 0.12) | `.name = .x` + `.fingerprint` (0.14) |
 
 ## Golden rules (Zig 0.13.0)
 
@@ -123,21 +123,17 @@ pub fn read(path: []const u8, allocator: std.mem.Allocator) ![]u8 {
 
 ## build.zig and build.zig.zon (0.13.0)
 
-**build.zig.zon:**
-
 ```zig
+// build.zig.zon
 .{
     .name = "my_app",
     .version = "0.1.0",
-    .dependencies = &.{},
-    .ref = .{
-        .target = .native,
-        .optimize = .ReleaseFast,
-    },
+    .dependencies = .{},
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
 }
 ```
 
-**build.zig:**
+**build.zig** (matches `zig init`):
 
 ```zig
 const std = @import("std");
@@ -152,11 +148,28 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-
-    exe.root_module.link_libc = true;
     b.installArtifact(exe);
+
+    const run_cmd = b.addRunArtifact(exe);
+    run_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |args| run_cmd.addArgs(args);
+    const run_step = b.step("run", "Run the app");
+    run_step.dependOn(&run_cmd.step);
+
+    const exe_unit_tests = b.addTest(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const run_exe_unit_tests = b.addRunArtifact(exe_unit_tests);
+    const test_step = b.step("test", "Run unit tests");
+    test_step.dependOn(&run_exe_unit_tests.step);
 }
 ```
+
+In 0.13.0 the package cache directory is `.zig-cache` (renamed from
+`zig-cache`), and `zig fetch --save <url>` adds a dependency to
+`build.zig.zon`. Link libc with `exe.linkLibC()`.
 
 Cross-compilation commands:
 
@@ -186,12 +199,11 @@ pub fn platformName() []const u8 {
 
 ## References
 
-- `tools/gen.py` — extracts `pub fn` from `<zig>/lib/std` and writes the
-  signature tables + `functions.html` viewer (regenerate with
-  `--zig <zvm-root>/0.13.0/zig`).
-- `tools/verify.py` — verifies generated artifacts exist in the installed
-  stdlib.
-- Local installation: `<zvm-root>/0.13.0/lib/std` (stdlib source).
+- `references/01-language-and-stdlib.md` — version-pinned language and stdlib notes.
+- `references/02-build-and-cross-compilation.md` — build system and cross-compilation.
+- `zig-0.13.0-resource-map/` — prose notes plus generated function signatures
+  (regenerate with `python3 tools/gen.py --zig <zvm-root>/0.13.0/zig`).
+- Local stdlib source: `<zvm-root>/0.13.0/lib/std`.
 
 > Tip: before inventing a signature, grep the local stdlib:
 > `grep -rn "pub fn readToEndAlloc" <zvm-root>/0.13.0/lib/std`

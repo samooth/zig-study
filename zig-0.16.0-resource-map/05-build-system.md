@@ -2,14 +2,16 @@
 
 ## build.zig.zon Changes
 
-### Fingerprint Required
+### Fingerprint Enforced
 
-`build.zig.zon` now requires a `fingerprint` field, and `name` must be an enum literal (not a string):
+The `fingerprint` field and enum-literal `name` predate 0.16, but 0.16 now
+**requires** both: `zig build` fails when a dependency has a string `name` or
+no `fingerprint`. (A 0.14+ `build.zig.zon` already used this shape.)
 
 ```zig
 .{
     .name = .my_project,  // was: .name = "my_project"
-    .fingerprint = 0xa1b2c3d4,  // NEW — required
+    .fingerprint = 0xa1b2c3d4,  // required since 0.16
     .version = "0.1.0",
     .dependencies = .{},
     .paths = .{""},
@@ -92,7 +94,7 @@ const tmp_path = b.makeTempPath();
 try b.addRemoveDirTree(tmp_path);
 
 // NEW
-const tmp_files = b.addTempFiles();
+const tmp_files = b.addTempFiles(); // takes no arguments
 // Build runner handles cleanup automatically
 ```
 
@@ -195,5 +197,5 @@ zig build --watch
 - [ ] Replace `root_source_file` with `root_module = b.createModule(...)`
 - [ ] Replace `@cImport` with `b.addTranslateC`
 - [ ] Replace `linkLibC()` with `link_libc = true` in module options
-- [ ] Replace `b.makeTempPath()` with `b.addTempFiles()`
+- [ ] Replace `b.makeTempPath()` with `b.addTempFiles()` (no arguments)
 - [ ] Update module imports to use `b.createModule` pattern
